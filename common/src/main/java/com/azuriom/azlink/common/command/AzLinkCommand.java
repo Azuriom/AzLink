@@ -155,7 +155,8 @@ public class AzLinkCommand {
         }
 
         double amount = Double.parseDouble(args[3]);
-        Optional<UserInfo> user = this.plugin.getUserManager().getUserByName(args[2]);
+        String playerName = args[2];
+        Optional<UserInfo> user = this.plugin.getUserManager().getUserByName(playerName);
 
         if (amount <= 0) {
             sender.sendMessage(TextComponent.text("The amount must be positive.", TextColor.RED));
@@ -167,34 +168,29 @@ public class AzLinkCommand {
             return;
         }
 
-        String name = args[2];
-
-        if (!isOnline(name)) {
-            sendUnknownPlayer(sender, name);
+        if (this.plugin.getPlatform().getOnlinePlayers().noneMatch(p -> p.getName().equalsIgnoreCase(playerName))) {
+            sender.sendMessage(TextComponent.text("Player '" + playerName + "' is not online.", TextColor.RED));
             return;
         }
 
-        // The player may have joined after the last data fetch, refresh the users before giving up
-        MoneyAction moneyAction = action;
+        sender.sendMessage(TextComponent.text("Player '" + playerName + "' is not loaded yet, fetching data...", TextColor.GRAY));
 
-        this.plugin.fetch().whenComplete((v, ex) -> {
-            Optional<UserInfo> fetchedUser = this.plugin.getUserManager().getUserByName(name);
+        // The player may have just joined, so refresh the users before trying again
+        this.plugin.fetch()
+                .thenRun(() -> {
+                    Optional<UserInfo> fetchedUser = this.plugin.getUserManager().getUserByName(playerName);
 
-            if (fetchedUser.isPresent()) {
-                editMoney(sender, fetchedUser.get(), moneyAction, amount);
-            } else {
-                sendUnknownPlayer(sender, name);
-            }
-        });
-    }
+                    if (!fetchedUser.isPresent()) {
+                        sender.sendMessage(TextComponent.text("Unable to find player '" + playerName + "'.", TextColor.RED));
+                        return;
+                    }
 
-    private boolean isOnline(String name) {
-        return this.plugin.getPlatform().getOnlinePlayers()
-                .anyMatch(player -> player.getName().equalsIgnoreCase(name));
-    }
-
-    private void sendUnknownPlayer(CommandSender sender, String name) {
-        sender.sendMessage(TextComponent.text("Unable to find player '" + name + "', please try again in few seconds or use '/azlink fetch'.", TextColor.RED));
+                    editMoney(sender, fetchedUser.get(), action, amount);
+                })
+                .exceptionally(ex -> {
+                    sender.sendMessage(TextComponent.text("Unable to fetch data: " + ex.getMessage(), TextColor.RED));
+                    return null;
+                });
     }
 
     private void editMoney(CommandSender sender, UserInfo user, MoneyAction action, double amount) {
