@@ -68,9 +68,13 @@ public class FetcherTask implements Runnable {
         boolean sendFullData = currentTime.getMinute() % 15 == 0
                 && this.lastFullDataSent.isBefore(now.minusSeconds(60));
 
-        return CompletableFuture.supplyAsync(() -> this.plugin.getServerData(sendFullData), sync)
+        CompletableFuture<Void> fetch = CompletableFuture.supplyAsync(() -> this.plugin.getServerData(sendFullData), sync)
                 .thenComposeAsync(this.plugin.getHttpClient()::postData, async)
                 .thenAcceptAsync(res -> handleResponse(res, sendFullData), sync);
+
+        this.lastFetch = fetch;
+
+        return fetch;
     }
 
     private Instant nextRequestTime() {

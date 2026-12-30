@@ -11,7 +11,6 @@ import com.azuriom.azlink.common.scheduler.SchedulerAdapter;
 import com.azuriom.azlink.common.utils.VersionInfo;
 import com.azuriom.azlink.velocity.command.VelocityCommandExecutor;
 import com.azuriom.azlink.velocity.command.VelocityCommandSender;
-import com.azuriom.azlink.velocity.integrations.LimboAuthIntegration;
 import com.azuriom.azlink.velocity.integrations.NLoginIntegration;
 import com.azuriom.azlink.velocity.integrations.SkinsRestorerIntegration;
 import com.google.inject.Inject;
@@ -39,7 +38,6 @@ import java.util.stream.Stream;
         url = "https://azuriom.com",
         authors = "Azuriom Team",
         dependencies = {
-                @Dependency(id = "limboauth", optional = true),
                 @Dependency(id = "nlogin", optional = true),
                 @Dependency(id = "skinsrestorer", optional = true),
         }
@@ -79,11 +77,6 @@ public final class AzLinkVelocityPlugin implements AzLinkPlatform {
                 .register("azlink", new VelocityCommandExecutor(this.plugin), "azuriomlink");
 
         loadConfig();
-
-        if (this.proxy.getPluginManager().getPlugin("limboauth").isPresent()
-                && this.config.getNode("limboauth-integration").getBoolean()) {
-            this.proxy.getEventManager().register(this, new LimboAuthIntegration(this));
-        }
 
         if (this.proxy.getPluginManager().getPlugin("nlogin").isPresent()
                 && this.config.getNode("nlogin-integration").getBoolean()) {

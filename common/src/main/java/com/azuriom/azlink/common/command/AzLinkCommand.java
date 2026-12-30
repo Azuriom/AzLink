@@ -155,19 +155,46 @@ public class AzLinkCommand {
         }
 
         double amount = Double.parseDouble(args[3]);
-        Optional<UserInfo> user = this.plugin.getUserManager().getUserByName(args[2]);
+        String playerName = args[2];
+        Optional<UserInfo> user = this.plugin.getUserManager().getUserByName(playerName);
 
         if (amount <= 0) {
             sender.sendMessage(TextComponent.text("The amount must be positive.", TextColor.RED));
             return;
         }
 
-        if (!user.isPresent()) {
-            sender.sendMessage(TextComponent.text("Unable to find player '" + args[2] + "', please try again in few seconds or use '/azlink fetch'.", TextColor.RED));
+        if (user.isPresent()) {
+            editMoney(sender, user.get(), action, amount);
             return;
         }
 
-        this.plugin.getUserManager().editMoney(user.get(), action, amount)
+        if (this.plugin.getPlatform().getOnlinePlayers().noneMatch(p -> p.getName().equalsIgnoreCase(playerName))) {
+            sender.sendMessage(TextComponent.text("Player '" + playerName + "' is not online.", TextColor.RED));
+            return;
+        }
+
+        sender.sendMessage(TextComponent.text("Player '" + playerName + "' is not loaded yet, fetching data...", TextColor.GRAY));
+
+        // The player may have just joined, so refresh the users before trying again
+        this.plugin.fetch()
+                .thenRun(() -> {
+                    Optional<UserInfo> fetchedUser = this.plugin.getUserManager().getUserByName(playerName);
+
+                    if (!fetchedUser.isPresent()) {
+                        sender.sendMessage(TextComponent.text("Unable to find player '" + playerName + "'.", TextColor.RED));
+                        return;
+                    }
+
+                    editMoney(sender, fetchedUser.get(), action, amount);
+                })
+                .exceptionally(ex -> {
+                    sender.sendMessage(TextComponent.text("Unable to fetch data: " + ex.getMessage(), TextColor.RED));
+                    return null;
+                });
+    }
+
+    private void editMoney(CommandSender sender, UserInfo user, MoneyAction action, double amount) {
+        this.plugin.getUserManager().editMoney(user, action, amount)
                 .thenAccept(u -> {
                     sender.sendMessage(TextComponent.text("Money has been edited successfully.", TextColor.GREEN));
                     sender.sendMessage(TextComponent.text("New balance: " + u.getMoney(), TextColor.GREEN));
