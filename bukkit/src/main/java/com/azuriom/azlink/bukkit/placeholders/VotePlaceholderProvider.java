@@ -10,7 +10,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -27,16 +26,14 @@ public class VotePlaceholderProvider implements PlaceholderProvider, Runnable, L
 
     private volatile boolean pendingRefresh = true;
     private volatile Instant lastUpdate = Instant.MIN;
-    private BukkitTask refreshTask;
+    private Runnable cancelRefreshTask;
 
     private final AzLinkBukkitPlugin plugin;
 
     public VotePlaceholderProvider(AzLinkBukkitPlugin plugin) {
         this.plugin = plugin;
 
-        this.refreshTask = this.plugin.getServer()
-                .getScheduler()
-                .runTaskTimer(plugin, this, 1, 5 * 20);
+        this.cancelRefreshTask = plugin.scheduleSyncTask(this, 1, 5 * 20);
 
         this.plugin.getServer().getPluginManager().registerEvents(this, this.plugin);
     }
@@ -76,9 +73,9 @@ public class VotePlaceholderProvider implements PlaceholderProvider, Runnable, L
 
     @Override
     public void disable() {
-        if (this.refreshTask != null) {
-            this.refreshTask.cancel();
-            this.refreshTask = null;
+        if (this.cancelRefreshTask != null) {
+            this.cancelRefreshTask.run();
+            this.cancelRefreshTask = null;
         }
 
         HandlerList.unregisterAll(this);
