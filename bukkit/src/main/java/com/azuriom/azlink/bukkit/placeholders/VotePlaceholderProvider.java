@@ -2,6 +2,7 @@ package com.azuriom.azlink.bukkit.placeholders;
 
 import com.azuriom.azlink.bukkit.AzLinkBukkitPlugin;
 import com.azuriom.azlink.common.http.client.HttpClient;
+import com.azuriom.azlink.common.scheduler.CancellableTask;
 import com.google.gson.annotations.SerializedName;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -26,14 +27,14 @@ public class VotePlaceholderProvider implements PlaceholderProvider, Runnable, L
 
     private volatile boolean pendingRefresh = true;
     private volatile Instant lastUpdate = Instant.MIN;
-    private Runnable cancelRefreshTask;
+    private CancellableTask refreshTask;
 
     private final AzLinkBukkitPlugin plugin;
 
     public VotePlaceholderProvider(AzLinkBukkitPlugin plugin) {
         this.plugin = plugin;
 
-        this.cancelRefreshTask = plugin.scheduleSyncTask(this, 1, 5 * 20);
+        this.refreshTask = plugin.scheduleSyncTask(this, 1, 5 * 20);
 
         this.plugin.getServer().getPluginManager().registerEvents(this, this.plugin);
     }
@@ -73,9 +74,9 @@ public class VotePlaceholderProvider implements PlaceholderProvider, Runnable, L
 
     @Override
     public void disable() {
-        if (this.cancelRefreshTask != null) {
-            this.cancelRefreshTask.run();
-            this.cancelRefreshTask = null;
+        if (this.refreshTask != null) {
+            this.refreshTask.cancel();
+            this.refreshTask = null;
         }
 
         HandlerList.unregisterAll(this);

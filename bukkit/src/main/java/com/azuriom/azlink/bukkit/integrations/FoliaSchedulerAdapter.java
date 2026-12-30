@@ -1,5 +1,6 @@
 package com.azuriom.azlink.bukkit.integrations;
 
+import com.azuriom.azlink.common.scheduler.CancellableTask;
 import com.azuriom.azlink.common.scheduler.JavaSchedulerAdapter;
 import com.azuriom.azlink.common.scheduler.SchedulerAdapter;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
@@ -13,7 +14,7 @@ public class FoliaSchedulerAdapter extends JavaSchedulerAdapter {
         super(syncExecutor, asyncExecutor);
     }
 
-    public static Runnable scheduleSyncTask(Plugin plugin, Runnable task, long delay, long interval) {
+    public static CancellableTask scheduleSyncTask(Plugin plugin, Runnable task, long delay, long interval) {
         ScheduledTask scheduledTask = plugin.getServer()
                 .getGlobalRegionScheduler()
                 .runAtFixedRate(plugin, t -> task.run(), delay, interval);

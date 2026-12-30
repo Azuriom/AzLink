@@ -18,6 +18,7 @@ import com.azuriom.azlink.common.logger.JavaLoggerAdapter;
 import com.azuriom.azlink.common.logger.LoggerAdapter;
 import com.azuriom.azlink.common.platform.PlatformInfo;
 import com.azuriom.azlink.common.platform.PlatformType;
+import com.azuriom.azlink.common.scheduler.CancellableTask;
 import com.azuriom.azlink.common.scheduler.JavaSchedulerAdapter;
 import com.azuriom.azlink.common.scheduler.SchedulerAdapter;
 import com.azuriom.azlink.common.tasks.TpsTask;
@@ -196,7 +197,7 @@ public final class AzLinkBukkitPlugin extends JavaPlugin implements AzLinkPlatfo
         return true;
     }
 
-    public Runnable scheduleSyncTask(Runnable task, long delay, long interval) {
+    public CancellableTask scheduleSyncTask(Runnable task, long delay, long interval) {
         if (isFolia()) {
             return FoliaSchedulerAdapter.scheduleSyncTask(this, task, delay, interval);
         }
