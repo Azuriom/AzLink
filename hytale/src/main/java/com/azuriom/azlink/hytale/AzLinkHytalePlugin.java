@@ -29,7 +29,7 @@ import java.util.stream.Stream;
 public final class AzLinkHytalePlugin extends JavaPlugin implements AzLinkPlatform {
 
     private final AzLinkPlugin plugin = new AzLinkPlugin(this);
-    private final SchedulerAdapter scheduler = new JavaSchedulerAdapter(HytaleServer.SCHEDULED_EXECUTOR::submit);
+    private final SchedulerAdapter scheduler = new JavaSchedulerAdapter(HytaleServer.get().getTaskScheduler()::submit);
     private final LoggerAdapter logger;
 
     public AzLinkHytalePlugin(JavaPluginInit init) {

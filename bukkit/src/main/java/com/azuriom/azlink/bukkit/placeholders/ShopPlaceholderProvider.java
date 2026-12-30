@@ -2,9 +2,9 @@ package com.azuriom.azlink.bukkit.placeholders;
 
 import com.azuriom.azlink.bukkit.AzLinkBukkitPlugin;
 import com.azuriom.azlink.common.http.client.HttpClient;
+import com.azuriom.azlink.common.scheduler.CancellableTask;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -17,16 +17,14 @@ public class ShopPlaceholderProvider implements PlaceholderProvider {
     private final List<ShopPayment> recentPayments = new ArrayList<>();
     private double goalProgress = 0.0;
     private double goalTotal = 0.0;
-    private BukkitTask refreshTask;
+    private CancellableTask refreshTask;
 
     private final AzLinkBukkitPlugin plugin;
 
     public ShopPlaceholderProvider(AzLinkBukkitPlugin plugin) {
         this.plugin = plugin;
 
-        this.refreshTask = this.plugin.getServer()
-                .getScheduler()
-                .runTaskTimer(plugin, this::refreshData, 1, 5 * 60 * 20); // Run every 5 minutes
+        this.refreshTask = plugin.scheduleSyncTask(this::refreshData, 1, 5 * 60 * 20); // Run every 5 minutes
     }
 
     @Override

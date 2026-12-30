@@ -18,6 +18,7 @@ import com.azuriom.azlink.common.logger.JavaLoggerAdapter;
 import com.azuriom.azlink.common.logger.LoggerAdapter;
 import com.azuriom.azlink.common.platform.PlatformInfo;
 import com.azuriom.azlink.common.platform.PlatformType;
+import com.azuriom.azlink.common.scheduler.CancellableTask;
 import com.azuriom.azlink.common.scheduler.JavaSchedulerAdapter;
 import com.azuriom.azlink.common.scheduler.SchedulerAdapter;
 import com.azuriom.azlink.common.tasks.TpsTask;
@@ -80,7 +81,7 @@ public final class AzLinkBukkitPlugin extends JavaPlugin implements AzLinkPlatfo
 
         getCommand("azlink").setExecutor(new BukkitCommandExecutor(this.plugin));
 
-        scheduleTpsTask();
+        scheduleSyncTask(this.tpsTask, 1, 1);
 
         if (getConfig().getBoolean("authme-integration")
                 && getServer().getPluginManager().getPlugin("AuthMe") != null) {
@@ -196,14 +197,12 @@ public final class AzLinkBukkitPlugin extends JavaPlugin implements AzLinkPlatfo
         return true;
     }
 
-    private void scheduleTpsTask() {
+    public CancellableTask scheduleSyncTask(Runnable task, long delay, long interval) {
         if (isFolia()) {
-            FoliaSchedulerAdapter.scheduleSyncTask(this, this.tpsTask, 1, 1);
-
-            return;
+            return FoliaSchedulerAdapter.scheduleSyncTask(this, task, delay, interval);
         }
 
-        getServer().getScheduler().runTaskTimer(this, this.tpsTask, 1, 1);
+        return getServer().getScheduler().runTaskTimer(this, task, delay, interval)::cancel;
     }
 
     private SchedulerAdapter createSchedulerAdapter() {
