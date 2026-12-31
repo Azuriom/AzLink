@@ -23,7 +23,7 @@ public class HttpHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
     }
 
     @Override
-    @SuppressWarnings("deprecation") // Request#uri and Request#method don't exits on old Netty versions
+    @SuppressWarnings("deprecation") // Request#uri and Request#method don't exist on old Netty versions
     protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest request) {
         String uri = request.getUri();
         HttpMethod method = request.getMethod();

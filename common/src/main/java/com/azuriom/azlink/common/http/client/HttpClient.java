@@ -79,6 +79,12 @@ public class HttpClient {
     }
 
     public <T> CompletableFuture<T> request(RequestMethod method, String endpoint, Object params, Class<T> clazz) {
+        if (!this.plugin.getConfig().isValid()) {
+            CompletableFuture<T> future = new CompletableFuture<>();
+            future.completeExceptionally(new IllegalStateException("AzLink is not configured yet, use '/azlink setup' first."));
+            return future;
+        }
+
         String body = AzLinkPlugin.getGson().toJson(params);
 
         return CompletableFuture.supplyAsync(() -> {
@@ -94,41 +100,46 @@ public class HttpClient {
             throws IOException {
         HttpURLConnection conn = prepareConnection(method, endpoint);
 
-        if (method != RequestMethod.GET && body != null && !body.isEmpty()) {
-            conn.setDoOutput(true);
+        try {
+            if (method != RequestMethod.GET && body != null && !body.isEmpty()) {
+                conn.setDoOutput(true);
 
-            try (OutputStream out = conn.getOutputStream()) {
-                out.write(body.getBytes(StandardCharsets.UTF_8));
-            }
-        }
-
-        int status = conn.getResponseCode();
-
-        if (status >= 400) {
-            String info = status == 401 || status == 403
-                    ? ". Try to do again the link command given on the admin panel." : "";
-
-            throw new IOException("Unexpected HTTP error " + status + info);
-        }
-
-        if (status >= 300) {
-            String dest = conn.getHeaderField("Location");
-
-            throw new IOException("Unexpected redirect status - " + status + ": " + dest);
-        }
-
-        if (clazz == null || clazz == Void.class) {
-            return null;
-        }
-
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
-            T response = AzLinkPlugin.getGson().fromJson(reader, clazz);
-
-            if (response == null) {
-                throw new IllegalStateException("Empty JSON response from API.");
+                try (OutputStream out = conn.getOutputStream()) {
+                    out.write(body.getBytes(StandardCharsets.UTF_8));
+                }
             }
 
-            return response;
+            int status = conn.getResponseCode();
+
+            if (status >= 400) {
+                String info = status == 401 || status == 403
+                        ? ". Try running the link command from the admin panel again." : "";
+
+                throw new IOException("Unexpected HTTP error " + status + info);
+            }
+
+            if (status >= 300) {
+                String dest = conn.getHeaderField("Location");
+
+                throw new IOException("Unexpected redirect status - " + status + ": " + dest);
+            }
+
+            if (clazz == null || clazz == Void.class) {
+                return null;
+            }
+
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                T response = AzLinkPlugin.getGson().fromJson(reader, clazz);
+
+                if (response == null) {
+                    throw new IllegalStateException("Empty JSON response from API.");
+                }
+
+                return response;
+            }
+        } finally {
+            // Release the connection, as the response is not always read
+            conn.disconnect();
         }
     }
 

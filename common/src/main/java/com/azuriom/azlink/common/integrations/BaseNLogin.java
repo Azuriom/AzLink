@@ -38,6 +38,11 @@ public class BaseNLogin {
     }
 
     protected void handleUpdatePassword(UUID uuid, String name, String password) {
+        // Password is null on unregister, see https://github.com/Azuriom/AzLink/issues/63
+        if (password == null) {
+            return;
+        }
+
         this.plugin.getHttpClient()
                 .updatePassword(uuid, password)
                 .exceptionally(ex -> {

@@ -6,6 +6,10 @@ build {
     dependsOn shadowJar
 }
 
+jar {
+    enabled = false // Only the shadow jar is useful
+}
+
 dependencies {
     implementation project(':azlink-common')
     implementation project(':azlink-bukkit')

@@ -11,7 +11,7 @@ folia-supported: true
 commands:
   azlink:
     description: Manage the AzLink plugin.
-    usage: /<command> [status|setup|fetch|port]
+    usage: /<command> [status|setup|fetch|money|port]
     aliases: [azuriomlink]
 
 permissions:

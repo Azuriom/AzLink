@@ -79,11 +79,11 @@ public class ShopPlaceholderProvider implements PlaceholderProvider {
 
         switch (type) {
             case "progress":
-                return Double.toString(this.goalProgress);
+                return formatAmount(this.goalProgress);
             case "total":
-                return Double.toString(this.goalTotal);
+                return formatAmount(this.goalTotal);
             case "percentage":
-                return String.format("%.2f%%", proportion * 100);
+                return formatPercentage(proportion);
             case "progressbar":
                 FileConfiguration config = this.plugin.getConfig();
                 return formatProgressBar(proportion, config.getConfigurationSection("placeholders"));
@@ -107,7 +107,7 @@ public class ShopPlaceholderProvider implements PlaceholderProvider {
         ShopPayment payment = list.get(position - 1);
         switch (parts[2]) {
             case "name":
-                return payment.user.name;
+                return payment.user != null ? payment.user.name : "";
             case "currency":
                 return payment.currency;
             case "amount":

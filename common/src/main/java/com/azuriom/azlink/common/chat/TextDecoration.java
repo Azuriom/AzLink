@@ -6,7 +6,7 @@ package com.azuriom.azlink.common.chat;
 public enum TextDecoration {
     BOLD('l'),
     ITALIC('o'),
-    UNDERLINE('s');
+    UNDERLINE('n');
 
     private final char legacyCode;
 

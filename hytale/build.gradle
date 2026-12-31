@@ -2,15 +2,13 @@ repositories {
     maven { url = 'https://maven.hytale.com/release/' }
 }
 
-def hytaleVersion = '0.8.3'
-
 dependencies {
     implementation project(':azlink-common')
-    compileOnly "com.hypixel.hytale:Server:${hytaleVersion}"
+    compileOnly 'com.hypixel.hytale:Server:0.8.3'
 }
 
 processResources {
     filesMatching('**/*.json') {
-        expand('pluginVersion': version, 'hytaleVersion': hytaleVersion ?: '*')
+        expand 'pluginVersion': version
     }
 }

@@ -9,6 +9,7 @@ import io.netty.channel.ChannelPipeline;
 import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
+import io.netty.handler.timeout.ReadTimeoutHandler;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -28,21 +29,24 @@ public class HttpDecoder extends ByteToMessageDecoder {
 
     @Override
     protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) {
-        // use 4 bytes to detect HTTP or abort
-        if (in.readableBytes() < 4) {
+        if (!in.isReadable()) {
+            return;
+        }
+
+        int magic1 = in.getUnsignedByte(in.readerIndex());
+        boolean mayBeHttp = magic1 == 'G' || magic1 == 'P';
+
+        // Use 4 bytes to detect HTTP, but don't wait for more bytes if the first one already
+        // isn't HTTP, as legacy server list pings can be shorter (e.g. 0xFE 0x01)
+        if (mayBeHttp && in.readableBytes() < 4) {
             return;
         }
 
         in.retain(2);
-        in.retain(2);
 
-        int magic1 = in.getUnsignedByte(in.readerIndex());
-        int magic2 = in.getUnsignedByte(in.readerIndex() + 1);
-        int magic3 = in.getUnsignedByte(in.readerIndex() + 2);
-        int magic4 = in.getUnsignedByte(in.readerIndex() + 3);
         ChannelPipeline pipeline = ctx.channel().pipeline();
 
-        if (!isHttp(magic1, magic2, magic3, magic4)) {
+        if (!mayBeHttp || !isHttp(in)) {
             try {
                 pipeline.remove(this);
             } catch (NoSuchElementException e) {
@@ -64,6 +68,8 @@ public class HttpDecoder extends ByteToMessageDecoder {
             // ignore
         }
 
+        // Minecraft's timeout handler was removed above
+        pipeline.addLast("timeout", new ReadTimeoutHandler(30));
         pipeline.addLast("codec-http", new HttpServerCodec());
         pipeline.addLast("aggregator", new HttpObjectAggregator(65536));
         pipeline.addLast("handler", new HttpHandler(this.plugin));
@@ -73,7 +79,12 @@ public class HttpDecoder extends ByteToMessageDecoder {
         in.release();
     }
 
-    private boolean isHttp(int magic1, int magic2, int magic3, int magic4) {
+    private boolean isHttp(ByteBuf in) {
+        int magic1 = in.getUnsignedByte(in.readerIndex());
+        int magic2 = in.getUnsignedByte(in.readerIndex() + 1);
+        int magic3 = in.getUnsignedByte(in.readerIndex() + 2);
+        int magic4 = in.getUnsignedByte(in.readerIndex() + 3);
+
         return magic1 == 'G' && magic2 == 'E' && magic3 == 'T' && magic4 == ' ' || // GET
                 magic1 == 'P' && magic2 == 'O' && magic3 == 'S' && magic4 == 'T'; // POST
     }

@@ -16,17 +16,15 @@ public final class TextComponent {
     private final String content;
     private final TextColor color;
     private final String url;
-    private final Set<TextDecoration> decorations;
+    private final EnumSet<TextDecoration> decorations;
     private final List<TextComponent> children;
 
     private TextComponent(String content, TextColor color, String url,
-                          Set<TextDecoration> decorations, List<TextComponent> children) {
+                          EnumSet<TextDecoration> decorations, List<TextComponent> children) {
         this.content = content;
         this.color = color;
         this.url = url;
-        this.decorations = decorations.isEmpty()
-                ? Collections.emptySet()
-                : Collections.unmodifiableSet(EnumSet.copyOf(decorations));
+        this.decorations = EnumSet.copyOf(decorations);
         this.children = children.isEmpty()
                 ? Collections.emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(children));
@@ -99,7 +97,7 @@ public final class TextComponent {
      * @return a new text component with the decoration applied
      */
     public TextComponent decoration(TextDecoration decoration) {
-        Set<TextDecoration> newDecorations = EnumSet.copyOf(this.decorations);
+        EnumSet<TextDecoration> newDecorations = EnumSet.copyOf(this.decorations);
         newDecorations.add(decoration);
         return new TextComponent(this.content, this.color, this.url, newDecorations, this.children);
     }
@@ -111,7 +109,7 @@ public final class TextComponent {
      * @return a new text component with the decorations applied
      */
     public TextComponent decorate(TextDecoration... decorations) {
-        Set<TextDecoration> newDecorations = EnumSet.copyOf(this.decorations);
+        EnumSet<TextDecoration> newDecorations = EnumSet.copyOf(this.decorations);
         Collections.addAll(newDecorations, decorations);
 
         return new TextComponent(this.content, this.color, this.url, newDecorations, this.children);
@@ -178,7 +176,7 @@ public final class TextComponent {
      * @return an immutable set of decorations
      */
     public Set<TextDecoration> decorations() {
-        return this.decorations;
+        return Collections.unmodifiableSet(this.decorations);
     }
 
     /**

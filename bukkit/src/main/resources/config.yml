@@ -9,13 +9,13 @@ ignore-vanished-players: false
 
 # When enabled, new users registered with the AuthMe plugin will automatically be registered on the website
 # WARNING: You need AuthMeReloaded version 5.6.0-beta2 or newer AND Azuriom version 1.0.0 or newer!
-# If you are using multiples servers, you should use the same database for AuthMe to prevent users
+# If you are using multiple servers, you should use the same database for AuthMe to prevent users
 # from registering multiple times
 authme-integration: false
 
 # When enabled, new users registered with the nLogin plugin will automatically be registered on the website
 # WARNING: You need nLogin version 10.2.43 or newer!
-# If you are using multiples servers, you should use the same database for nLogin to prevent users
+# If you are using multiple servers, you should use the same database for nLogin to prevent users
 # from registering multiple times
 nlogin-integration: false
 
@@ -44,7 +44,7 @@ placeholders:
   progress-bar:
     # The character used to represent the filled portion of the progress bar.
     fill: "█"
-    # The character used to delimit the filled and unfilled portions of the progress bar.
+    # The color code (or text) used to delimit the filled and unfilled portions of the progress bar.
     separator: "&7"
     # The total length of the progress bar in characters.
     length: 15

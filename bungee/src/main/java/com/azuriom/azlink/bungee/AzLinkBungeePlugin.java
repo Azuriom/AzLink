@@ -7,11 +7,13 @@ import com.azuriom.azlink.bungee.integrations.SkinsRestorerIntegration;
 import com.azuriom.azlink.common.AzLinkPlatform;
 import com.azuriom.azlink.common.AzLinkPlugin;
 import com.azuriom.azlink.common.command.CommandSender;
+import com.azuriom.azlink.common.integrations.SkinsRestorerSupport;
 import com.azuriom.azlink.common.logger.JavaLoggerAdapter;
 import com.azuriom.azlink.common.logger.LoggerAdapter;
 import com.azuriom.azlink.common.platform.PlatformInfo;
 import com.azuriom.azlink.common.platform.PlatformType;
 import com.azuriom.azlink.common.scheduler.SchedulerAdapter;
+import net.md_5.bungee.api.config.ListenerInfo;
 import net.md_5.bungee.api.plugin.Plugin;
 import net.md_5.bungee.config.Configuration;
 import net.md_5.bungee.config.ConfigurationProvider;
@@ -50,7 +52,8 @@ public final class AzLinkBungeePlugin extends Plugin implements AzLinkPlatform {
         }
 
         if (this.config.getBoolean("skinsrestorer-integration")
-                && getProxy().getPluginManager().getPlugin("SkinsRestorer") != null) {
+                && getProxy().getPluginManager().getPlugin("SkinsRestorer") != null
+                && SkinsRestorerSupport.isSupported(this.plugin)) {
             getProxy().getPluginManager().registerListener(this, new SkinsRestorerIntegration(this));
         }
     }
@@ -104,12 +107,24 @@ public final class AzLinkBungeePlugin extends Plugin implements AzLinkPlatform {
 
     @Override
     public void dispatchConsoleCommand(String command) {
-        getProxy().getPluginManager().dispatchCommand(getProxy().getConsole(), command);
+        if (!getProxy().getPluginManager().dispatchCommand(getProxy().getConsole(), command)) {
+            this.loggerAdapter.warn("Unknown command: " + command);
+        }
     }
 
     @Override
     public int getMaxPlayers() {
-        return getProxy().getConfig().getPlayerLimit();
+        int limit = getProxy().getConfig().getPlayerLimit();
+
+        if (limit > 0) {
+            return limit;
+        }
+
+        // No global limit (-1 by default), use the max players displayed in the server list
+        return getProxy().getConfig().getListeners().stream()
+                .mapToInt(ListenerInfo::getMaxPlayers)
+                .max()
+                .orElse(limit);
     }
 
     private void loadConfig() {

@@ -3,6 +3,7 @@ package com.azuriom.azlink.velocity;
 import com.azuriom.azlink.common.AzLinkPlatform;
 import com.azuriom.azlink.common.AzLinkPlugin;
 import com.azuriom.azlink.common.command.CommandSender;
+import com.azuriom.azlink.common.integrations.SkinsRestorerSupport;
 import com.azuriom.azlink.common.logger.LoggerAdapter;
 import com.azuriom.azlink.common.logger.Slf4jLoggerAdapter;
 import com.azuriom.azlink.common.platform.PlatformInfo;
@@ -84,7 +85,8 @@ public final class AzLinkVelocityPlugin implements AzLinkPlatform {
         }
 
         if (this.proxy.getPluginManager().getPlugin("skinsrestorer").isPresent()
-                && this.config.getNode("skinsrestorer-integration").getBoolean()) {
+                && this.config.getNode("skinsrestorer-integration").getBoolean()
+                && SkinsRestorerSupport.isSupported(this.plugin)) {
             this.proxy.getEventManager().register(this, new SkinsRestorerIntegration(this));
         }
     }
@@ -145,7 +147,15 @@ public final class AzLinkVelocityPlugin implements AzLinkPlatform {
 
     @Override
     public void dispatchConsoleCommand(String command) {
-        this.proxy.getCommandManager().executeAsync(this.proxy.getConsoleCommandSource(), command);
+        this.proxy.getCommandManager()
+                .executeAsync(this.proxy.getConsoleCommandSource(), command)
+                .whenComplete((success, ex) -> {
+                    if (ex != null) {
+                        this.logger.error("Error while dispatching command: " + command, ex);
+                    } else if (!success) {
+                        this.logger.warn("Unknown command: " + command);
+                    }
+                });
     }
 
     public ProxyServer getProxy() {

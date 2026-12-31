@@ -23,6 +23,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.commands.world.perf.WorldPerfCommand;
 
 import java.util.Collection;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -74,7 +75,7 @@ public final class AzLinkHytalePlugin extends JavaPlugin implements AzLinkPlatfo
 
     @Override
     public PlatformInfo getPlatformInfo() {
-        return new PlatformInfo("Hytale", ManifestUtil.getImplementationVersion());
+        return new PlatformInfo("Hytale", Objects.toString(ManifestUtil.getImplementationVersion(), "unknown"));
     }
 
     @Override

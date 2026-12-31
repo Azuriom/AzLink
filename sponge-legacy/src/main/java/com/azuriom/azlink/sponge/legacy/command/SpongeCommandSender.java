@@ -1,6 +1,8 @@
 package com.azuriom.azlink.sponge.legacy.command;
 
+import com.azuriom.azlink.common.chat.TextComponent;
 import com.azuriom.azlink.common.command.CommandSender;
+import com.azuriom.azlink.sponge.legacy.SpongeComponentAdapter;
 import org.spongepowered.api.command.CommandSource;
 import org.spongepowered.api.text.serializer.TextSerializers;
 import org.spongepowered.api.util.Identifiable;
@@ -32,6 +34,11 @@ public class SpongeCommandSender implements CommandSender {
     @Override
     public void sendMessage(String message) {
         this.source.sendMessage(TextSerializers.FORMATTING_CODE.deserialize(message));
+    }
+
+    @Override
+    public void sendMessage(TextComponent message) {
+        this.source.sendMessage(SpongeComponentAdapter.toSponge(message));
     }
 
     @Override

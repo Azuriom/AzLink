@@ -3,17 +3,20 @@ package com.azuriom.azlink.common.utils;
 import com.azuriom.azlink.common.AzLinkPlugin;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URI;
-import java.net.URL;
+import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 public class UpdateChecker {
 
     private static final String RELEASE_URL = "https://api.github.com/repos/Azuriom/AzLink/releases/latest";
+    private static final int TIMEOUT = 5_000; // 5 seconds
 
     private final AzLinkPlugin plugin;
 
@@ -48,9 +51,11 @@ public class UpdateChecker {
 
     public void checkUpdates() {
         try {
-            URL url = URI.create(RELEASE_URL).toURL();
+            URLConnection conn = URI.create(RELEASE_URL).toURL().openConnection();
+            conn.setConnectTimeout(TIMEOUT);
+            conn.setReadTimeout(TIMEOUT);
 
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(url.openStream()))) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
                 JsonObject json = AzLinkPlugin.getGson().fromJson(reader, JsonObject.class);
                 JsonElement lastVersionJson = json.get("tag_name");
 
@@ -66,7 +71,7 @@ public class UpdateChecker {
                     this.plugin.getLogger().warn("You can download it on https://azuriom.com/azlink");
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException | JsonParseException | NumberFormatException e) {
             this.plugin.getLogger().warn("Failed to check for updates: " + e.getMessage());
         }
     }

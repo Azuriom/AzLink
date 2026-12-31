@@ -3,7 +3,6 @@ package com.azuriom.azlink.common.chat;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.util.Index;
 
 import java.util.EnumMap;
 import java.util.Locale;
@@ -23,10 +22,9 @@ public final class AdventureComponentAdapter {
             COLOR_MAP.put(color, NamedTextColor.NAMES.value(color.name().toLowerCase(Locale.ROOT)));
         }
 
-        for (TextDecoration decoration : TextDecoration.values()) {
-            Index<String, net.kyori.adventure.text.format.TextDecoration> decorations = net.kyori.adventure.text.format.TextDecoration.NAMES;
-            DECORATION_MAP.put(decoration, decorations.value(decoration.name().toLowerCase(Locale.ROOT)));
-        }
+        DECORATION_MAP.put(TextDecoration.BOLD, net.kyori.adventure.text.format.TextDecoration.BOLD);
+        DECORATION_MAP.put(TextDecoration.ITALIC, net.kyori.adventure.text.format.TextDecoration.ITALIC);
+        DECORATION_MAP.put(TextDecoration.UNDERLINE, net.kyori.adventure.text.format.TextDecoration.UNDERLINED);
     }
 
     private AdventureComponentAdapter() {

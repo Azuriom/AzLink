@@ -57,8 +57,6 @@ public class PluginConfig {
 
     @Override
     public String toString() {
-        return "PluginConfig{siteKey='" + this.siteKey +
-                "', siteUrl='" + this.siteUrl +
-                "', httpPort=" + this.httpPort + '}';
+        return "PluginConfig{siteUrl='" + this.siteUrl + "', httpPort=" + this.httpPort + '}';
     }
 }

@@ -17,7 +17,6 @@ class UpdateCheckerTest {
             "1, 1.2.1, 0.8.1",
             "-1, 0.9, 1.0.1",
             "-1, 1.0.1, 1.10.0",
-            "-1, 1.0.1, 1.10.0",
             "-1, 1.1.2, 1.2.0",
     })
     void testCompareVersions(int expected, String ver1, String ver2) {

@@ -1,6 +1,8 @@
 package com.azuriom.azlink.bukkit.integrations;
 
 import com.azuriom.azlink.bukkit.AzLinkBukkitPlugin;
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import fr.xephi.authme.api.v3.AuthMeApi;
 import fr.xephi.authme.api.v3.AuthMePlayer;
 import fr.xephi.authme.datasource.DataSource;
@@ -12,18 +14,20 @@ import fr.xephi.authme.security.crypts.HashedPassword;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 
 import java.lang.reflect.Field;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 public class AuthMeIntegration implements Listener {
 
-    private final Map<String, String> passwords = new HashMap<>();
+    // Plaintext passwords by hash, only kept until the registration is complete
+    private final Cache<String, String> passwords = CacheBuilder.newBuilder()
+            .expireAfterWrite(1, TimeUnit.MINUTES)
+            .build();
 
     private final AzLinkBukkitPlugin plugin;
     private DataSource dataSource;
@@ -40,17 +44,20 @@ public class AuthMeIntegration implements Listener {
 
                 this.dataSource = (DataSource) field.get(AuthMeApi.getInstance());
             } catch (ReflectiveOperationException e) {
-                throw new UnsupportedOperationException("Unable to register AuthMe integration", e);
+                this.plugin.getLoggerAdapter().error("Unable to register AuthMe integration", e);
+                HandlerList.unregisterAll(this);
             }
         });
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPasswordEncryption(PasswordEncryptionEvent event) {
-        event.setMethod(new ForwardingEncryptionMethod(event.getMethod()));
+        if (event.getMethod() != null) {
+            event.setMethod(new ForwardingEncryptionMethod(event.getMethod()));
+        }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEmailChanged(EmailChangedEvent event) {
         Player player = event.getPlayer();
 
@@ -68,7 +75,7 @@ public class AuthMeIntegration implements Listener {
     public void onRegister(RegisterEvent event) {
         Player player = event.getPlayer();
         HashedPassword hashedPassword = this.dataSource.getPassword(event.getPlayer().getName());
-        String password = this.passwords.remove(hashedPassword.getHash());
+        String password = hashedPassword != null ? this.passwords.asMap().remove(hashedPassword.getHash()) : null;
         String email = AuthMeApi.getInstance().getPlayerInfo(player.getName())
                 .flatMap(AuthMePlayer::getEmail)
                 .orElse(null);
@@ -91,7 +98,7 @@ public class AuthMeIntegration implements Listener {
     }
 
     private void handlePasswordHash(String playerName, String password, String hash) {
-        Player player = this.plugin.getServer().getPlayer(playerName);
+        Player player = this.plugin.getServer().getPlayerExact(playerName);
 
         if (player == null || !AuthMeApi.getInstance().isAuthenticated(player)) {
             this.passwords.put(hash, password);
@@ -102,7 +109,7 @@ public class AuthMeIntegration implements Listener {
         this.plugin.getSchedulerAdapter().scheduleAsyncLater(() -> {
             HashedPassword hashedPassword = this.dataSource.getPassword(playerName);
 
-            if (!hashedPassword.getHash().equals(hash)) {
+            if (hashedPassword == null || !hashedPassword.getHash().equals(hash)) {
                 return;
             }
 

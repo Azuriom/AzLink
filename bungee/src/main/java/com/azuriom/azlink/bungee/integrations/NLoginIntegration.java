@@ -32,16 +32,19 @@ public class NLoginIntegration extends BaseNLogin implements Listener {
     @EventHandler
     public void onRegister(RegisterEvent event) {
         ProxiedPlayer player = event.getPlayer();
-        SocketAddress socketAddress = player.getSocketAddress();
-        InetAddress address = socketAddress instanceof InetSocketAddress
-                ? ((InetSocketAddress) socketAddress).getAddress() : null;
 
-        handleRegister(player.getUniqueId(), player.getName(), event.getPassword(), address);
+        handleRegister(player.getUniqueId(), player.getName(), event.getPassword(), getAddress(player));
     }
 
     @EventHandler
     public void onPasswordUpdate(PasswordUpdateEvent event) {
         handleUpdatePassword(event.getPlayerId(), event.getPlayerName(), event.getNewPassword());
+    }
+
+    private static InetAddress getAddress(ProxiedPlayer player) {
+        SocketAddress socketAddress = player.getSocketAddress();
+
+        return socketAddress instanceof InetSocketAddress ? ((InetSocketAddress) socketAddress).getAddress() : null;
     }
 
     public static void register(AzLinkBungeePlugin plugin) {

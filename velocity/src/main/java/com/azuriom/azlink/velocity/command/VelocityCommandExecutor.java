@@ -19,6 +19,13 @@ public class VelocityCommandExecutor extends AzLinkCommand implements SimpleComm
 
     @Override
     public List<String> suggest(Invocation invocation) {
-        return tabComplete(new VelocityCommandSender(invocation.source()), invocation.arguments());
+        String[] args = invocation.arguments();
+
+        // Velocity gives no arguments when nothing is typed after the command
+        if (args.length == 0) {
+            args = new String[]{""};
+        }
+
+        return tabComplete(new VelocityCommandSender(invocation.source()), args);
     }
 }

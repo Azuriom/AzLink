@@ -9,6 +9,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 
 public interface PlaceholderProvider {
 
@@ -20,6 +21,10 @@ public interface PlaceholderProvider {
 
     default String formatBoolean(boolean bool) {
         return bool ? PlaceholderAPIPlugin.booleanTrue() : PlaceholderAPIPlugin.booleanFalse();
+    }
+
+    default String formatPercentage(double proportion) {
+        return String.format(Locale.ROOT, "%.2f%%", proportion * 100);
     }
 
     default String formatAmount(double amount) {
@@ -43,9 +48,9 @@ public interface PlaceholderProvider {
         long hours = duration.toHours();
         long seconds = duration.getSeconds() % 60;
 
-        return format.replace("%H", String.format("%02d", hours))
-                .replace("%M", String.format("%02d", minutes))
-                .replace("%S", String.format("%02d", seconds))
+        return format.replace("%H", String.format(Locale.ROOT, "%02d", hours))
+                .replace("%M", String.format(Locale.ROOT, "%02d", minutes))
+                .replace("%S", String.format(Locale.ROOT, "%02d", seconds))
                 .replace("%h", Long.toString(hours))
                 .replace("%m", Long.toString(minutes))
                 .replace("%s", Long.toString(seconds));

@@ -24,7 +24,10 @@ public final class SystemUtils {
     }
 
     public static double getCpuUsage() throws Exception {
-        return (double) BEAN_SERVER.getAttribute(OS_OBJECT, "ProcessCpuLoad") * 100.0;
+        double load = (double) BEAN_SERVER.getAttribute(OS_OBJECT, "ProcessCpuLoad");
+
+        // A negative value means that the CPU usage isn't available
+        return load < 0 ? -1 : load * 100.0;
     }
 
     public static double getMemoryUsage() {

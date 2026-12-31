@@ -3,6 +3,7 @@ package com.azuriom.azlink.common.http.server;
 import com.azuriom.azlink.common.AzLinkPlugin;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
@@ -17,7 +18,8 @@ public class NettyHttpServer implements HttpServer {
     private final EventLoopGroup bossGroup;
     private final EventLoopGroup workerGroup;
 
-    private Channel channel;
+    private volatile Channel channel;
+    private volatile boolean stopped = false;
 
     public NettyHttpServer(AzLinkPlugin plugin) {
         this.plugin = plugin;
@@ -38,25 +40,33 @@ public class NettyHttpServer implements HttpServer {
 
         InetSocketAddress address = new InetSocketAddress(port);
 
-        new ServerBootstrap()
+        ChannelFuture bindFuture = new ServerBootstrap()
                 .channel(NioServerSocketChannel.class)
                 .group(this.bossGroup, this.workerGroup)
                 .childHandler(new HttpChannelInitializer(this.plugin))
-                .bind(address)
-                .addListener((ChannelFutureListener) future -> {
-                    if (!future.isSuccess()) {
-                        this.plugin.getLogger().error("Unable to start the HTTP server on " + address, future.cause());
-                        return;
-                    }
+                .bind(address);
 
-                    this.channel = future.channel();
+        // Keep the channel right away, so stop() can close it even if the bind is still in progress
+        this.channel = bindFuture.channel();
 
-                    this.plugin.getLogger().info("HTTP server started on " + future.channel().localAddress());
-                });
+        bindFuture.addListener((ChannelFutureListener) future -> {
+            if (!future.isSuccess()) {
+                if (this.stopped) {
+                    return; // Stopped before the end of the bind, not an error
+                }
+
+                this.plugin.getLogger().error("Unable to start the HTTP server on " + address, future.cause());
+                return;
+            }
+
+            this.plugin.getLogger().info("HTTP server started on " + future.channel().localAddress());
+        });
     }
 
     @Override
     public void stop() {
+        this.stopped = true;
+
         try {
             if (this.channel != null) {
                 this.channel.close().syncUninterruptibly();

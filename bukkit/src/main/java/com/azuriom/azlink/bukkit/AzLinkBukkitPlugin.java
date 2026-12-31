@@ -13,6 +13,7 @@ import com.azuriom.azlink.common.AzLinkPlatform;
 import com.azuriom.azlink.common.AzLinkPlugin;
 import com.azuriom.azlink.common.command.CommandSender;
 import com.azuriom.azlink.common.data.WorldData;
+import com.azuriom.azlink.common.integrations.SkinsRestorerSupport;
 import com.azuriom.azlink.common.http.server.HttpServer;
 import com.azuriom.azlink.common.logger.JavaLoggerAdapter;
 import com.azuriom.azlink.common.logger.LoggerAdapter;
@@ -31,6 +32,8 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 public final class AzLinkBukkitPlugin extends JavaPlugin implements AzLinkPlatform {
+
+    private static final boolean FOLIA = detectFolia();
 
     private final TpsTask tpsTask = new TpsTask();
     private final SchedulerAdapter scheduler = createSchedulerAdapter();
@@ -94,14 +97,9 @@ public final class AzLinkBukkitPlugin extends JavaPlugin implements AzLinkPlatfo
         }
 
         if (getConfig().getBoolean("skinrestorer-integration")
-                && getServer().getPluginManager().getPlugin("SkinsRestorer") != null) {
-            try {
-                Class.forName("net.skinsrestorer.api.SkinsRestorer");
-
-                getServer().getPluginManager().registerEvents(new SkinsRestorerIntegration(this), this);
-            } catch (ClassNotFoundException e) {
-                getLogger().severe("SkinsRestorer integration requires SkinsRestorer v15.0.0 or higher");
-            }
+                && getServer().getPluginManager().getPlugin("SkinsRestorer") != null
+                && SkinsRestorerSupport.isSupported(this.plugin)) {
+            getServer().getPluginManager().registerEvents(new SkinsRestorerIntegration(this), this);
         }
 
         if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
@@ -159,7 +157,7 @@ public final class AzLinkBukkitPlugin extends JavaPlugin implements AzLinkPlatfo
                 .sum();
 
         // Prevent 'Accessing entity state off owning region's thread' exception on Folia
-        int entities = isFolia() ? 0 : getServer().getWorlds().stream()
+        int entities = FOLIA ? 0 : getServer().getWorlds().stream()
                 .mapToInt(w -> w.getEntities().size())
                 .sum();
 
@@ -198,7 +196,7 @@ public final class AzLinkBukkitPlugin extends JavaPlugin implements AzLinkPlatfo
     }
 
     public CancellableTask scheduleSyncTask(Runnable task, long delay, long interval) {
-        if (isFolia()) {
+        if (FOLIA) {
             return FoliaSchedulerAdapter.scheduleSyncTask(this, task, delay, interval);
         }
 
@@ -206,19 +204,23 @@ public final class AzLinkBukkitPlugin extends JavaPlugin implements AzLinkPlatfo
     }
 
     private SchedulerAdapter createSchedulerAdapter() {
-        try {
-            Class.forName("io.papermc.paper.threadedregions.scheduler.ScheduledTask");
-
+        if (FOLIA) {
             return FoliaSchedulerAdapter.create(this);
-        } catch (ClassNotFoundException e) {
-            return new JavaSchedulerAdapter(
-                    r -> getServer().getScheduler().runTask(this, r),
-                    r -> getServer().getScheduler().runTaskAsynchronously(this, r)
-            );
         }
+
+        return new JavaSchedulerAdapter(
+                r -> getServer().getScheduler().runTask(this, r),
+                r -> getServer().getScheduler().runTaskAsynchronously(this, r)
+        );
     }
 
-    private boolean isFolia() {
-        return this.scheduler instanceof FoliaSchedulerAdapter;
+    private static boolean detectFolia() {
+        try {
+            Class.forName("io.papermc.paper.threadedregions.RegionizedServer");
+
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
     }
 }

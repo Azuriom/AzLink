@@ -39,6 +39,7 @@ jobs:
           name: AzLink
           path: universal/build/libs/AzLink-*.jar
           overwrite: true
+          archive: false
 
       - name: Upload AzLink-Legacy.jar
         uses: actions/upload-artifact@v7
@@ -46,3 +47,4 @@ jobs:
           name: AzLink-Legacy
           path: universal-legacy/build/libs/AzLink-Legacy-*.jar
           overwrite: true
+          archive: false

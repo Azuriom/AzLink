@@ -20,6 +20,7 @@ import com.azuriom.azlink.common.utils.SystemUtils;
 import com.azuriom.azlink.common.utils.UpdateChecker;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -69,18 +70,20 @@ public class AzLinkPlugin {
         this.configFile = this.platform.getDataDirectory().resolve("config.json");
 
         try (BufferedReader reader = Files.newBufferedReader(this.configFile)) {
-            this.config = GSON.fromJson(reader, PluginConfig.class);
+            PluginConfig config = GSON.fromJson(reader, PluginConfig.class);
+
+            if (config != null) {
+                this.config = config;
+            }
         } catch (NoSuchFileException e) {
             // ignore, not setup yet
-        } catch (IOException e) {
+        } catch (IOException | JsonParseException e) {
+            // Keep going with the default config, so the plugin can still be setup with '/azlink setup'
             getLogger().error("Error while loading configuration", e);
-            return;
         }
 
-        this.httpServer = createHttpServer();
-
-        // Add a random start delay to prevent important load on shared web hosts
-        // caused by many servers sending request at the same time
+        // Add a random start delay to prevent heavy load on shared web hosts
+        // caused by many servers sending requests at the same time
         LocalDateTime start = LocalDateTime.now()
                 .truncatedTo(ChronoUnit.MINUTES)
                 .plusMinutes(1)
@@ -95,9 +98,7 @@ public class AzLinkPlugin {
             return;
         }
 
-        if (this.config.hasInstantCommands() && this.httpServer != null) {
-            this.httpServer.start();
-        }
+        restartHttpServer();
 
         if (this.config.hasUpdatesCheck()) {
             UpdateChecker updateChecker = new UpdateChecker(this);
@@ -117,25 +118,34 @@ public class AzLinkPlugin {
     public void restartHttpServer() {
         if (this.httpServer != null) {
             this.httpServer.stop();
+            this.httpServer = null;
+        }
+
+        // Only create the server when needed, as it can require downloading libraries
+        if (!this.config.hasInstantCommands()) {
+            return;
         }
 
         this.httpServer = createHttpServer();
 
-        this.httpServer.start();
+        if (this.httpServer != null) {
+            this.httpServer.start();
+        }
     }
 
     public void shutdown() {
+        // Stop the HTTP server first, so it doesn't trigger fetches when the scheduler is stopped
+        if (this.httpServer != null) {
+            getLogger().info("Stopping HTTP server");
+            this.httpServer.stop();
+        }
+
         getLogger().info("Shutting down scheduler");
 
         try {
             getScheduler().shutdown();
         } catch (Exception e) {
             getLogger().warn("Error while shutting down scheduler", e);
-        }
-
-        if (this.httpServer != null) {
-            getLogger().info("Stopping HTTP server");
-            this.httpServer.stop();
         }
     }
 
@@ -198,6 +208,16 @@ public class AzLinkPlugin {
     }
 
     protected HttpServer createHttpServer() {
+        try {
+            // Not included in all servers (e.g. Sponge for Minecraft 1.19+, or Nukkit)
+            Class.forName("io.netty.handler.codec.http.HttpServerCodec");
+            Class.forName("io.netty.handler.timeout.ReadTimeoutHandler");
+        } catch (ClassNotFoundException e) {
+            getLogger().warn("Instant commands are not available on this server, as the Netty HTTP codec is missing.");
+            getLogger().warn("Commands will be sent every minute instead.");
+            return null;
+        }
+
         return new NettyHttpServer(this);
     }
 

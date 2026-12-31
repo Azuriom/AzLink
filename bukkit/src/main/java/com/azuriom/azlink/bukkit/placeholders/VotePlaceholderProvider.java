@@ -142,7 +142,7 @@ public class VotePlaceholderProvider implements PlaceholderProvider, Runnable, L
 
     private String goalPlaceholder(String type) {
         VoteGoal goal = this.goal;
-        double proportion = goal != null ? (double) goal.progress / goal.target : 0;
+        double proportion = goal != null && goal.target > 0 ? (double) goal.progress / goal.target : 0;
 
         switch (type) {
             case "target":
@@ -150,7 +150,7 @@ public class VotePlaceholderProvider implements PlaceholderProvider, Runnable, L
             case "progress":
                 return goal != null ? Integer.toString(goal.progress) : "0";
             case "percentage":
-                return String.format("%.2f%%", proportion * 100);
+                return formatPercentage(proportion);
             case "progressbar":
                 FileConfiguration config = this.plugin.getConfig();
                 return formatProgressBar(proportion, config.getConfigurationSection("placeholders"));

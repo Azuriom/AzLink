@@ -4,6 +4,7 @@ import com.azuriom.azlink.common.AzLinkPlatform;
 import com.azuriom.azlink.common.AzLinkPlugin;
 import com.azuriom.azlink.common.command.CommandSender;
 import com.azuriom.azlink.common.data.WorldData;
+import com.azuriom.azlink.common.integrations.SkinsRestorerSupport;
 import com.azuriom.azlink.common.logger.LoggerAdapter;
 import com.azuriom.azlink.common.platform.PlatformInfo;
 import com.azuriom.azlink.common.platform.PlatformType;
@@ -79,7 +80,8 @@ public final class AzLinkSpongePlugin implements AzLinkPlatform {
         loadConfig();
 
         if (this.game.pluginManager().plugin("skinsrestorer").isPresent()
-                && this.config.node("skinsrestorer-integration").getBoolean()) {
+                && this.config.node("skinsrestorer-integration").getBoolean()
+                && SkinsRestorerSupport.isSupported(this.plugin)) {
             this.game.eventManager().registerListeners(this.pluginContainer, new SkinsRestorerIntegration(this));
         }
     }
@@ -120,8 +122,10 @@ public final class AzLinkSpongePlugin implements AzLinkPlatform {
     public PlatformInfo getPlatformInfo() {
         Platform platform = this.game.platform();
         PluginMetadata version = platform.container(Component.IMPLEMENTATION).metadata();
+        String qualifier = version.version().getQualifier();
 
-        return new PlatformInfo(version.name().orElse("Sponge"), version.version().getQualifier());
+        return new PlatformInfo(version.name().orElse("Sponge"),
+                qualifier != null ? qualifier : version.version().toString());
     }
 
     @Override

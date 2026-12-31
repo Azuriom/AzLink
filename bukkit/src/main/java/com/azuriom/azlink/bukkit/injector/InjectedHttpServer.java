@@ -37,7 +37,7 @@ public class InjectedHttpServer implements HttpServer {
         }
 
         if (!Bukkit.getServer().getClass().getSimpleName().equals("CraftServer")) {
-            this.plugin.getLoggerAdapter().error("Injecting HTTP server on server channel is only supported on CraftBukkit based servers. You can use an other port for AzLink.");
+            this.plugin.getLoggerAdapter().error("Injecting HTTP server on server channel is only supported on CraftBukkit based servers. You can use another port for AzLink.");
             return;
         }
 

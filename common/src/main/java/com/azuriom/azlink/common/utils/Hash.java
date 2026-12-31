@@ -50,6 +50,10 @@ public enum Hash {
     }
 
     private static byte[] decodeHex(String value) {
+        if (value.length() % 2 != 0) {
+            return null;
+        }
+
         byte[] result = new byte[value.length() / 2];
 
         for (int i = 0; i < result.length; i++) {

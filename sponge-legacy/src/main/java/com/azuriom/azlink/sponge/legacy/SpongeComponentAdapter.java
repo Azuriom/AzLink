@@ -49,7 +49,7 @@ public final class SpongeComponentAdapter {
     }
 
     public static Text toSponge(TextComponent component) {
-        Text.Builder builder = Text.builder();
+        Text.Builder builder = Text.builder(component.content());
 
         if (component.color() != null) {
             builder = builder.color(COLOR_MAP.get(component.color()));

@@ -31,18 +31,19 @@ public class NLoginIntegration extends BaseNLogin implements Listener {
     @EventHandler
     public void onRegister(RegisterEvent event) {
         Player player = event.getPlayer();
-        InetSocketAddress socketAddress = player.getAddress();
-        InetAddress address = socketAddress != null ? socketAddress.getAddress() : null;
 
-        handleRegister(player.getUniqueId(), player.getName(), event.getPassword(), address);
+        handleRegister(player.getUniqueId(), player.getName(), event.getPassword(), getAddress(player));
     }
 
     @EventHandler
     public void onPasswordUpdate(PasswordUpdateEvent event) {
-        // Password is null on unregister, see https://github.com/Azuriom/AzLink/issues/63
-        if (event.getNewPassword() != null) {
-            handleUpdatePassword(event.getPlayerId(), event.getPlayerName(), event.getNewPassword());
-        }
+        handleUpdatePassword(event.getPlayerId(), event.getPlayerName(), event.getNewPassword());
+    }
+
+    private static InetAddress getAddress(Player player) {
+        InetSocketAddress socketAddress = player.getAddress();
+
+        return socketAddress != null ? socketAddress.getAddress() : null;
     }
 
     public static void register(AzLinkBukkitPlugin plugin) {

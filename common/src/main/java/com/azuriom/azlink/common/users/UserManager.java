@@ -3,6 +3,7 @@ package com.azuriom.azlink.common.users;
 import com.azuriom.azlink.common.AzLinkPlugin;
 import com.azuriom.azlink.common.data.UserInfo;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -18,11 +19,15 @@ public class UserManager {
     }
 
     public Optional<UserInfo> getUserByName(String name) {
-        return Optional.ofNullable(this.usersByName.get(name));
+        if (name == null) {
+            return Optional.empty();
+        }
+
+        return Optional.ofNullable(this.usersByName.get(name.toLowerCase(Locale.ROOT)));
     }
 
     public void addUser(UserInfo user) {
-        this.usersByName.put(user.getName(), user);
+        this.usersByName.put(user.getName().toLowerCase(Locale.ROOT), user);
     }
 
     public CompletableFuture<UserInfo> editMoney(UserInfo user, MoneyAction action, double amount) {
@@ -38,6 +43,6 @@ public class UserManager {
      */
     @Deprecated
     public CompletableFuture<UserInfo> editMoney(UserInfo user, String action, double amount) {
-        return editMoney(user, MoneyAction.valueOf(action.toUpperCase()), amount);
+        return editMoney(user, MoneyAction.valueOf(action.toUpperCase(Locale.ROOT)), amount);
     }
 }

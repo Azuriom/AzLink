@@ -36,11 +36,7 @@ public class FetcherTask implements Runnable {
             return; // A request was just sent, no need to send another one
         }
 
-        fetch().exceptionally(ex -> {
-            this.plugin.getLogger().error("Unable to send data to the website: " + ex.getMessage());
-
-            return null;
-        });
+        fetch();
     }
 
     public synchronized CompletableFuture<Void> fetch() {
@@ -80,7 +76,13 @@ public class FetcherTask implements Runnable {
 
         return CompletableFuture.supplyAsync(() -> this.plugin.getServerData(sendFullData), sync)
                 .thenComposeAsync(this.plugin.getHttpClient()::postData, async)
-                .thenAcceptAsync(res -> handleResponse(res, sendFullData), sync);
+                .thenAcceptAsync(res -> handleResponse(res, sendFullData), sync)
+                .whenComplete((v, ex) -> {
+                    // Logged here and not by the callers, as they can share the same request
+                    if (ex != null) {
+                        this.plugin.getLogger().error("Unable to send data to the website: " + ex.getMessage());
+                    }
+                });
     }
 
     private CompletableFuture<Void> scheduleFetch(Instant now) {
@@ -98,21 +100,21 @@ public class FetcherTask implements Runnable {
             return;
         }
 
+        if (sendFullData) {
+            this.lastFullDataSent = Instant.now();
+        }
+
         if (response.getUsers() != null) {
             for (UserInfo user : response.getUsers()) {
                 this.plugin.getUserManager().addUser(user);
             }
         }
 
-        if (response.getCommands().isEmpty()) {
+        if (response.getCommands() == null || response.getCommands().isEmpty()) {
             return;
         }
 
         dispatchCommands(response.getCommands());
-
-        if (sendFullData) {
-            this.lastFullDataSent = Instant.now();
-        }
     }
 
     private void dispatchCommands(Map<String, List<String>> commands) {
@@ -142,7 +144,12 @@ public class FetcherTask implements Runnable {
 
                 this.plugin.getLogger().info("Dispatching command for player " + playerName + ": " + command);
 
-                this.plugin.getPlatform().dispatchConsoleCommand(command);
+                try {
+                    this.plugin.getPlatform().dispatchConsoleCommand(command);
+                } catch (Exception e) {
+                    // Don't skip the remaining commands if one of them fails
+                    this.plugin.getLogger().error("Error while dispatching command: " + command, e);
+                }
             }
         }
     }

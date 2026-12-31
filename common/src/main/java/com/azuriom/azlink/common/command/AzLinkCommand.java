@@ -3,6 +3,7 @@ package com.azuriom.azlink.common.command;
 import com.azuriom.azlink.common.AzLinkPlugin;
 import com.azuriom.azlink.common.chat.TextColor;
 import com.azuriom.azlink.common.chat.TextComponent;
+import com.azuriom.azlink.common.config.PluginConfig;
 import com.azuriom.azlink.common.data.UserInfo;
 import com.azuriom.azlink.common.users.MoneyAction;
 
@@ -62,7 +63,7 @@ public class AzLinkCommand {
             try {
                 editMoney(sender, args);
             } catch (NumberFormatException e) {
-                sender.sendMessage(TextComponent.text("'" + args[3] + "' is not a valid number !", TextColor.RED));
+                sender.sendMessage(TextComponent.text("'" + args[3] + "' is not a valid number.", TextColor.RED));
             }
             return;
         }
@@ -88,7 +89,7 @@ public class AzLinkCommand {
             try {
                 port = Integer.parseInt(args[1]);
             } catch (NumberFormatException e) {
-                sender.sendMessage(TextComponent.text("'" + args[1] + "' is not a valid port !", TextColor.RED));
+                sender.sendMessage(TextComponent.text("'" + args[1] + "' is not a valid port.", TextColor.RED));
                 return;
             }
 
@@ -102,7 +103,12 @@ public class AzLinkCommand {
             try {
                 this.plugin.restartHttpServer();
 
-                sender.sendMessage(TextComponent.text("HTTP server started on port " + port, TextColor.GREEN));
+                if (!this.plugin.getConfig().hasInstantCommands()) {
+                    sender.sendMessage(TextComponent.text("HTTP server port changed to " + port + ", but instant commands are disabled in the config.", TextColor.GOLD));
+                } else {
+                    // The server is started asynchronously, the result is logged in the console
+                    sender.sendMessage(TextComponent.text("HTTP server port changed to " + port + ", check the console to confirm it started.", TextColor.GREEN));
+                }
             } catch (Exception e) {
                 String info = e.getMessage() + " - " + e.getClass().getName();
                 sender.sendMessage(TextComponent.text("An error occurred while starting the HTTP server: " + info, TextColor.RED));
@@ -158,7 +164,11 @@ public class AzLinkCommand {
         String playerName = args[2];
         Optional<UserInfo> user = this.plugin.getUserManager().getUserByName(playerName);
 
-        if (amount <= 0) {
+        if (Double.isNaN(amount) || Double.isInfinite(amount)) {
+            throw new NumberFormatException(args[3]);
+        }
+
+        if (amount < 0 || (amount == 0 && action != MoneyAction.SET)) {
             sender.sendMessage(TextComponent.text("The amount must be positive.", TextColor.RED));
             return;
         }
@@ -219,6 +229,7 @@ public class AzLinkCommand {
         sender.sendMessage(TextComponent.text("- /azlink setup", TextColor.DARK_GRAY));
         sender.sendMessage(TextComponent.text("- /azlink port <port>", TextColor.DARK_GRAY));
         sender.sendMessage(TextComponent.text("- /azlink status", TextColor.DARK_GRAY));
+        sender.sendMessage(TextComponent.text("- /azlink fetch", TextColor.DARK_GRAY));
         sender.sendMessage(TextComponent.text("- /azlink money <add|remove|set> <player> <amount>", TextColor.DARK_GRAY));
     }
 
@@ -231,10 +242,21 @@ public class AzLinkCommand {
             sender.sendMessage(TextComponent.text("You should use https to improve security!", TextColor.GOLD));
         }
 
-        this.plugin.getConfig().setSiteKey(key);
-        this.plugin.getConfig().setSiteUrl(url);
+        PluginConfig config = this.plugin.getConfig();
+        String previousKey = config.getSiteKey();
+        String previousUrl = config.getSiteUrl();
+
+        config.setSiteKey(key);
+        config.setSiteUrl(url);
 
         showStatus(sender)
+                .whenComplete((v, ex) -> {
+                    if (ex != null) {
+                        // Restore the previous (probably working) values
+                        config.setSiteKey(previousKey);
+                        config.setSiteUrl(previousUrl);
+                    }
+                })
                 .thenRun(() -> saveConfig(sender))
                 .thenRun(this.plugin::restartHttpServer);
     }
@@ -253,7 +275,10 @@ public class AzLinkCommand {
         return this.plugin.getHttpClient()
                 .verifyStatus()
                 .thenRun(() -> sender.sendMessage(TextComponent.text("Linked to the website successfully.", TextColor.GREEN)))
-                .thenRun(this.plugin::fetch)
+                .thenRun(() -> this.plugin.fetch().exceptionally(ex -> {
+                    sender.sendMessage(TextComponent.text("Unable to fetch data: " + ex.getMessage(), TextColor.RED));
+                    return null;
+                }))
                 .whenComplete((v, ex) -> {
                     if (ex != null) {
                         sender.sendMessage(TextComponent.text("Unable to connect to the website: " + ex.getMessage(), TextColor.RED));
