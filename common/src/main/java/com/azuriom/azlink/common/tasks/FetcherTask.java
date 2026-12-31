@@ -18,13 +18,13 @@ import java.util.stream.Collectors;
 
 public class FetcherTask implements Runnable {
 
-    private static final Duration MIN_REQUEST_INTERVAL = Duration.ofSeconds(5);
+    private static final Duration MIN_FETCH_INTERVAL = Duration.ofSeconds(5);
 
     private final AzLinkPlugin plugin;
 
-    private Instant lastFullDataSent = Instant.MIN;
+    private volatile Instant lastFullDataSent = Instant.MIN;
     private Instant lastRequest = Instant.MIN;
-    private CompletableFuture<Void> scheduledFetch;
+    private CompletableFuture<Void> pendingFetch;
 
     public FetcherTask(AzLinkPlugin plugin) {
         this.plugin = plugin;
@@ -32,8 +32,8 @@ public class FetcherTask implements Runnable {
 
     @Override
     public void run() {
-        if (Instant.now().isBefore(nextRequestTime())) {
-            return;
+        if (isRateLimited(Instant.now())) {
+            return; // A request was just sent, no need to send another one
         }
 
         fetch().exceptionally(ex -> {
@@ -50,14 +50,24 @@ public class FetcherTask implements Runnable {
             return CompletableFuture.completedFuture(null);
         }
 
-        Instant nextRequest = nextRequestTime();
-
-        if (now.isBefore(nextRequest)) {
-            // The request in progress may already have missed what the caller is waiting for,
-            // like commands the website just queued, so send another one as soon as possible
-            return scheduleFetch(Duration.between(now, nextRequest).toMillis() + 1);
+        if (this.pendingFetch != null) {
+            return this.pendingFetch;
         }
 
+        return isRateLimited(now) ? scheduleFetch(now) : sendRequest(now);
+    }
+
+    private synchronized boolean isRateLimited(Instant now) {
+        return this.lastRequest.isAfter(now.minus(MIN_FETCH_INTERVAL));
+    }
+
+    private synchronized CompletableFuture<Void> sendPendingRequest() {
+        this.pendingFetch = null;
+
+        return sendRequest(Instant.now());
+    }
+
+    private CompletableFuture<Void> sendRequest(Instant now) {
         this.plugin.getPlatform().prepareDataAsync();
         this.lastRequest = now;
 
@@ -68,42 +78,19 @@ public class FetcherTask implements Runnable {
         boolean sendFullData = currentTime.getMinute() % 15 == 0
                 && this.lastFullDataSent.isBefore(now.minusSeconds(60));
 
-        CompletableFuture<Void> fetch = CompletableFuture.supplyAsync(() -> this.plugin.getServerData(sendFullData), sync)
+        return CompletableFuture.supplyAsync(() -> this.plugin.getServerData(sendFullData), sync)
                 .thenComposeAsync(this.plugin.getHttpClient()::postData, async)
                 .thenAcceptAsync(res -> handleResponse(res, sendFullData), sync);
-
-        this.lastFetch = fetch;
-
-        return fetch;
     }
 
-    private Instant nextRequestTime() {
-        return this.lastRequest.plus(MIN_REQUEST_INTERVAL);
-    }
+    private CompletableFuture<Void> scheduleFetch(Instant now) {
+        long delay = Duration.between(now, this.lastRequest.plus(MIN_FETCH_INTERVAL)).toMillis();
+        CompletableFuture<Void> trigger = new CompletableFuture<>();
 
-    private CompletableFuture<Void> scheduleFetch(long delayMillis) {
-        if (this.scheduledFetch != null) {
-            return this.scheduledFetch;
-        }
+        this.pendingFetch = trigger.thenCompose(v -> sendPendingRequest());
+        this.plugin.getScheduler().scheduleAsyncLater(() -> trigger.complete(null), delay, TimeUnit.MILLISECONDS);
 
-        CompletableFuture<Void> future = new CompletableFuture<>();
-        this.scheduledFetch = future;
-
-        this.plugin.getScheduler().scheduleAsyncLater(() -> {
-            synchronized (this) {
-                this.scheduledFetch = null;
-            }
-
-            fetch().whenComplete((result, ex) -> {
-                if (ex != null) {
-                    future.completeExceptionally(ex);
-                } else {
-                    future.complete(null);
-                }
-            });
-        }, delayMillis, TimeUnit.MILLISECONDS);
-
-        return future;
+        return this.pendingFetch;
     }
 
     private void handleResponse(WebsiteResponse response, boolean sendFullData) {
